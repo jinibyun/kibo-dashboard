@@ -40,7 +40,7 @@ export default function DashboardPage() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">대시보드</h1>
+            <h1 className="text-3xl font-bold tracking-tight">대시보드 업데이트</h1>
             <p className="text-muted-foreground">
               Kibo Sushi 매출 현황을 한눈에 확인하세요
             </p>
