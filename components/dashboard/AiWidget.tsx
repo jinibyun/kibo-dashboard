@@ -14,6 +14,8 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useWorkflow } from "@/contexts/workflow-context";
+import { useAiAnalyze } from "@/hooks/useAiAnalyze";
+import { mapStoreIdToApiStoreId } from "@/store/useStore";
 import { cn } from "@/lib/utils";
 
 interface Message {
@@ -41,65 +43,11 @@ const quickActions = [
   },
 ];
 
-// Mock AI responses
-const mockAIResponses: Record<string, string> = {
-  "이번 주 매출 분석 리포트를 생성해주세요.": `📊 **이번 주 매출 분석 리포트**
-
-**기간:** 2024년 5월 1일 ~ 5월 7일
-
-**총 매출:** ₩15,400,000
-- 전주 대비: **+7.3%** 증가
-
-**주요 인사이트:**
-1. 💰 **최고 매출일:** 토요일 (₩3,200,000)
-2. 📈 **성장 채널:** Uber Eats (+12.5%)
-3. 💳 **결제 비율:** 카드 62% / 현금 18% / 배달앱 20%
-
-**권장 사항:**
-- 주말 피크 타임에 인력 추가 배치 검토
-- 배달앱 프로모션 지속 권장`,
-
-  "최근 한 달간 매출 추세를 분석해주세요.": `📈 **월간 매출 추세 분석**
-
-**분석 기간:** 최근 30일
-
-**전체 트렌드:** 상승세 📈
-- 월 초 대비 월 말 매출 **+15.2%** 증가
-
-**주차별 성과:**
-- 1주차: ₩14,200,000
-- 2주차: ₩14,800,000 (+4.2%)
-- 3주차: ₩15,100,000 (+2.0%)
-- 4주차: ₩15,400,000 (+2.0%)
-
-**성장 요인:**
-- 신메뉴 출시 효과
-- 배달앱 리뷰 점수 상승 (4.2 → 4.5)`,
-
-  "최근 매출 데이터에서 이상 징후가 있는지 확인해주세요.": `⚠️ **이상 징후 감지 리포트**
-
-**감지된 항목: 2건**
-
-1. **현금 차액 발생** 🔴
-   - 일자: 5월 3일
-   - 예상: ₩450,000 / 실제: ₩430,000
-   - 차액: -₩20,000 (-4.4%)
-   
-2. **비정상 매출 패턴** 🟡
-   - 일자: 5월 5일 (월요일)
-   - 평소 월요일 대비 **+35%** 높은 매출
-   - 원인 확인 필요 (특별 이벤트?)
-
-**권장 조치:**
-- 5월 3일 현금 마감 기록 재확인
-- 5월 5일 특이사항 매니저 확인`,
-};
-
 export function AiWidget() {
-  const { isAiWidgetOpen, closeAiWidget } = useWorkflow();
+  const { isAiWidgetOpen, closeAiWidget, selectedStore, dateRange } = useWorkflow();
+  const { runAnalyze, isLoading, error } = useAiAnalyze();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
 
   const handleSend = async (prompt?: string) => {
     const messageContent = prompt || input;
@@ -114,24 +62,32 @@ export function AiWidget() {
 
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
-    setIsLoading(true);
 
-    // Simulate AI response
-    setTimeout(() => {
-      const aiResponse =
-        mockAIResponses[messageContent] ||
-        `죄송합니다. "${messageContent}"에 대한 분석을 수행하고 있습니다. 잠시 후 다시 시도해주세요.`;
+    try {
+      const apiStoreId = mapStoreIdToApiStoreId(selectedStore) ?? 1;
+      const insight = await runAnalyze({
+        storeId: apiStoreId,
+        start: dateRange.start.toISOString().split("T")[0],
+        end: dateRange.end.toISOString().split("T")[0],
+      });
 
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: "assistant",
-        content: aiResponse,
+        content: insight,
         timestamp: new Date(),
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
-      setIsLoading(false);
-    }, 1500);
+    } catch {
+      const assistantMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: "요청을 처리하지 못했습니다. 잠시 후 다시 시도해주세요.",
+        timestamp: new Date(),
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+    }
   };
 
   return (
@@ -177,63 +133,66 @@ export function AiWidget() {
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
-              {messages.map((message) => (
-                <div
-                  key={message.id}
-                  className={cn(
-                    "flex",
-                    message.role === "user" ? "justify-end" : "justify-start"
-                  )}
-                >
-                  <Card
+            <>
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
                     className={cn(
-                      "max-w-[85%]",
-                      message.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted"
+                      "flex",
+                      message.role === "user" ? "justify-end" : "justify-start"
                     )}
                   >
-                    <CardContent className="p-3">
-                      <div
-                        className={cn(
-                          "text-sm whitespace-pre-wrap",
-                          message.role === "assistant" && "prose prose-sm dark:prose-invert"
-                        )}
-                      >
-                        {message.content}
-                      </div>
-                      <p
-                        className={cn(
-                          "text-xs mt-2 opacity-70",
-                          message.role === "user"
-                            ? "text-primary-foreground"
-                            : "text-muted-foreground"
-                        )}
-                      >
-                        {message.timestamp.toLocaleTimeString("ko-KR", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </p>
-                    </CardContent>
-                  </Card>
-                </div>
-              ))}
+                    <Card
+                      className={cn(
+                        "max-w-[85%]",
+                        message.role === "user"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted"
+                      )}
+                    >
+                      <CardContent className="p-3">
+                        <div
+                          className={cn(
+                            "text-sm whitespace-pre-wrap",
+                            message.role === "assistant" && "prose prose-sm dark:prose-invert"
+                          )}
+                        >
+                          {message.content}
+                        </div>
+                        <p
+                          className={cn(
+                            "text-xs mt-2 opacity-70",
+                            message.role === "user"
+                              ? "text-primary-foreground"
+                              : "text-muted-foreground"
+                          )}
+                        >
+                          {message.timestamp.toLocaleTimeString("ko-KR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  </div>
+                ))}
 
-              {isLoading && (
-                <div className="flex justify-start">
-                  <Card className="bg-muted">
-                    <CardContent className="p-3">
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span className="text-sm">분석 중...</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </div>
-              )}
-            </div>
+                {isLoading && (
+                  <div className="flex justify-start">
+                    <Card className="bg-muted">
+                      <CardContent className="p-3">
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span className="text-sm">분석 중...</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+              </div>
+              {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
+            </>
           )}
         </ScrollArea>
 

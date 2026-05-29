@@ -2,31 +2,10 @@
 
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useWorkflow } from "@/contexts/workflow-context";
+import { useCashFlowSummary } from "@/hooks/useCashFlowSummary";
 import { cn } from "@/lib/utils";
-
-// Mock data for 14-day cash flow analysis
-const mockCashFlowData = {
-  expectedCash: 5670000,
-  actualCash: 5520000,
-  difference: -150000,
-  previousPeriodDifference: -80000,
-  dailyBreakdown: [
-    { date: "05/01", expected: 420000, actual: 415000 },
-    { date: "05/02", expected: 380000, actual: 390000 },
-    { date: "05/03", expected: 450000, actual: 430000 },
-    { date: "05/04", expected: 520000, actual: 505000 },
-    { date: "05/05", expected: 610000, actual: 580000 },
-    { date: "05/06", expected: 390000, actual: 385000 },
-    { date: "05/07", expected: 400000, actual: 395000 },
-    { date: "05/08", expected: 410000, actual: 400000 },
-    { date: "05/09", expected: 370000, actual: 380000 },
-    { date: "05/10", expected: 440000, actual: 425000 },
-    { date: "05/11", expected: 500000, actual: 485000 },
-    { date: "05/12", expected: 580000, actual: 560000 },
-    { date: "05/13", expected: 380000, actual: 375000 },
-    { date: "05/14", expected: 420000, actual: 395000 },
-  ],
-};
+import { mapStoreIdToApiStoreId } from "@/store/useStore";
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("ko-KR", {
@@ -37,8 +16,15 @@ function formatCurrency(amount: number) {
 }
 
 export function CashFlowAnalysis() {
-  const { expectedCash, actualCash, difference, previousPeriodDifference, dailyBreakdown } =
-    mockCashFlowData;
+  const { selectedStore, refreshKey } = useWorkflow();
+  const apiStoreId = mapStoreIdToApiStoreId(selectedStore);
+  const { data, isLoading, error } = useCashFlowSummary(apiStoreId, refreshKey);
+
+  const expectedCash = data?.expected_cash ?? 0;
+  const actualCash = data?.actual_cash ?? 0;
+  const difference = data?.difference ?? 0;
+  const previousPeriodDifference = data?.previous_period_difference ?? 0;
+  const dailyBreakdown = data?.daily_breakdown ?? [];
 
   const changeFromPrevious = difference - previousPeriodDifference;
   const changePercentage =
@@ -57,6 +43,10 @@ export function CashFlowAnalysis() {
         <p className="text-muted-foreground">
           직전 14일간 현금 결제 매출 대비 실제 마감 현금 분석
         </p>
+        {isLoading && (
+          <p className="text-sm text-muted-foreground mt-2">현금 흐름 데이터를 불러오는 중입니다...</p>
+        )}
+        {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       </div>
 
       {/* Summary Cards */}

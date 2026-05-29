@@ -30,94 +30,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useHolidayComparison } from "@/hooks/useHolidayComparison";
+import { useWorkflow } from "@/contexts/workflow-context";
+import type { UiHolidayRow } from "@/lib/types/ui";
 import { cn } from "@/lib/utils";
 
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend
-);
-
-interface HolidaySalesData {
-  id: string;
-  holiday: string;
-  date2024: string;
-  date2023: string;
-  date2022: string;
-  sales2024: number;
-  sales2023: number;
-  sales2022: number;
-  avgGrowth: number;
-}
-
-// Mock holiday sales data
-const mockHolidayData: HolidaySalesData[] = [
-  {
-    id: "1",
-    holiday: "신정",
-    date2024: "01/01",
-    date2023: "01/01",
-    date2022: "01/01",
-    sales2024: 4500000,
-    sales2023: 4200000,
-    sales2022: 3800000,
-    avgGrowth: 8.9,
-  },
-  {
-    id: "2",
-    holiday: "설날",
-    date2024: "02/10",
-    date2023: "01/22",
-    date2022: "02/01",
-    sales2024: 6200000,
-    sales2023: 5800000,
-    sales2022: 5400000,
-    avgGrowth: 7.1,
-  },
-  {
-    id: "3",
-    holiday: "발렌타인데이",
-    date2024: "02/14",
-    date2023: "02/14",
-    date2022: "02/14",
-    sales2024: 3800000,
-    sales2023: 3500000,
-    sales2022: 3100000,
-    avgGrowth: 10.7,
-  },
-  {
-    id: "4",
-    holiday: "어버이날",
-    date2024: "05/08",
-    date2023: "05/08",
-    date2022: "05/08",
-    sales2024: 5100000,
-    sales2023: 4700000,
-    sales2022: 4200000,
-    avgGrowth: 10.2,
-  },
-  {
-    id: "5",
-    holiday: "크리스마스",
-    date2024: "12/25",
-    date2023: "12/25",
-    date2022: "12/25",
-    sales2024: 7800000,
-    sales2023: 7200000,
-    sales2022: 6500000,
-    avgGrowth: 9.5,
-  },
-];
-
-const upcomingHoliday = {
-  name: "어버이날",
-  date: "2024-05-08",
-  daysUntil: 5,
-  predictedSales: 5300000,
-};
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 function formatCurrency(amount: number) {
   return new Intl.NumberFormat("ko-KR", {
@@ -129,8 +47,10 @@ function formatCurrency(amount: number) {
 
 export function HolidayComparison() {
   const [sorting, setSorting] = useState<SortingState>([]);
+  const { refreshKey } = useWorkflow();
+  const { rows, upcoming, isLoading, error } = useHolidayComparison(refreshKey);
 
-  const columns = useMemo<ColumnDef<HolidaySalesData>[]>(
+  const columns = useMemo<ColumnDef<UiHolidayRow>[]>(
     () => [
       {
         accessorKey: "holiday",
@@ -233,7 +153,7 @@ export function HolidayComparison() {
   );
 
   const table = useReactTable({
-    data: mockHolidayData,
+    data: rows,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
@@ -244,23 +164,23 @@ export function HolidayComparison() {
   });
 
   const chartData = {
-    labels: mockHolidayData.map((d) => d.holiday),
+    labels: rows.map((d) => d.holiday),
     datasets: [
       {
         label: "2024",
-        data: mockHolidayData.map((d) => d.sales2024),
+        data: rows.map((d) => d.sales2024),
         backgroundColor: "oklch(0.55 0.18 145)",
         borderRadius: 4,
       },
       {
         label: "2023",
-        data: mockHolidayData.map((d) => d.sales2023),
+        data: rows.map((d) => d.sales2023),
         backgroundColor: "oklch(0.65 0.15 150)",
         borderRadius: 4,
       },
       {
         label: "2022",
-        data: mockHolidayData.map((d) => d.sales2022),
+        data: rows.map((d) => d.sales2022),
         backgroundColor: "oklch(0.45 0.12 160)",
         borderRadius: 4,
       },
@@ -304,6 +224,10 @@ export function HolidayComparison() {
         <p className="text-muted-foreground">
           연도별 홀리데이 매출 비교 및 예측
         </p>
+        {isLoading && (
+          <p className="text-sm text-muted-foreground mt-2">홀리데이 데이터를 불러오는 중입니다...</p>
+        )}
+        {error && <p className="text-sm text-red-600 mt-2">{error}</p>}
       </div>
 
       {/* Upcoming Holiday Alert */}
@@ -317,15 +241,15 @@ export function HolidayComparison() {
         <CardContent>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <p className="text-2xl font-bold">{upcomingHoliday.name}</p>
+              <p className="text-2xl font-bold">{upcoming?.name ?? "-"}</p>
               <p className="text-muted-foreground">
-                {upcomingHoliday.date} ({upcomingHoliday.daysUntil}일 후)
+                {upcoming?.date ?? "-"} ({upcoming?.daysUntil ?? 0}일 후)
               </p>
             </div>
             <div className="text-right">
               <p className="text-sm text-muted-foreground">예상 매출</p>
               <p className="text-2xl font-bold text-primary">
-                {formatCurrency(upcomingHoliday.predictedSales)}
+                {formatCurrency(upcoming?.predictedSales ?? 0)}
               </p>
             </div>
           </div>

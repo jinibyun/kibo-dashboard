@@ -1,8 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback, type ReactNode } from "react";
-
-export type StoreId = "all" | "store1" | "store2";
+import type { StoreId } from "@/store/useStore";
 
 export interface SalesEntry {
   id: string;
@@ -30,6 +29,7 @@ export interface WorkflowState {
     end: Date;
   };
   isLoading: boolean;
+  refreshKey: number;
 }
 
 interface WorkflowContextType extends WorkflowState {
@@ -41,6 +41,7 @@ interface WorkflowContextType extends WorkflowState {
   toggleSalesDisplayMode: () => void;
   setDateRange: (start: Date, end: Date) => void;
   setIsLoading: (loading: boolean) => void;
+  triggerRefresh: () => void;
 }
 
 const WorkflowContext = createContext<WorkflowContextType | undefined>(undefined);
@@ -60,6 +61,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     salesDisplayMode: "gross",
     dateRange: getDefaultDateRange(),
     isLoading: false,
+    refreshKey: 0,
   });
 
   const setSelectedStore = useCallback((store: StoreId) => {
@@ -97,6 +99,10 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, isLoading: loading }));
   }, []);
 
+  const triggerRefresh = useCallback(() => {
+    setState((prev) => ({ ...prev, refreshKey: prev.refreshKey + 1 }));
+  }, []);
+
   return (
     <WorkflowContext.Provider
       value={{
@@ -109,6 +115,7 @@ export function WorkflowProvider({ children }: { children: ReactNode }) {
         toggleSalesDisplayMode,
         setDateRange,
         setIsLoading,
+        triggerRefresh,
       }}
     >
       {children}

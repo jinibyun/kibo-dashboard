@@ -8,15 +8,39 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useStore, STORES, type StoreId } from "@/store/useStore";
+import {
+  useStore,
+  STORES,
+  type StoreId,
+  mapApiStoreIdToStoreId,
+} from "@/store/useStore";
 import { useWorkflow } from "@/contexts/workflow-context";
+import { useStores } from "@/hooks/useStores";
 import { cn } from "@/lib/utils";
 
 export function StoreSelector() {
   const { selectedStoreId, setSelectedStore } = useStore();
   const { setSelectedStore: setWorkflowStore } = useWorkflow();
+  const { stores } = useStores();
 
-  const selectedStore = STORES.find((s) => s.id === selectedStoreId);
+  const dynamicStores = stores.map((store) => {
+    const mappedId = mapApiStoreIdToStoreId(store.id);
+    const fallback = STORES.find((s) => s.id === mappedId);
+
+    return {
+      id: mappedId,
+      name: store.name,
+      location: fallback?.location ?? "-",
+      apiStoreId: store.id,
+    };
+  });
+
+  const options = [
+    STORES[0],
+    ...(dynamicStores.length > 0 ? dynamicStores : STORES.slice(1)),
+  ];
+
+  const selectedStore = options.find((s) => s.id === selectedStoreId);
 
   const handleStoreSelect = (storeId: StoreId) => {
     setSelectedStore(storeId);
@@ -35,7 +59,7 @@ export function StoreSelector() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-[200px]">
-        {STORES.map((store) => (
+        {options.map((store) => (
           <DropdownMenuItem
             key={store.id}
             onClick={() => handleStoreSelect(store.id)}

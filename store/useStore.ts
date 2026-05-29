@@ -7,12 +7,13 @@ export interface Store {
   id: StoreId;
   name: string;
   location: string;
+  apiStoreId: number | null;
 }
 
 export const STORES: Store[] = [
-  { id: "all", name: "전체 지점", location: "All Locations" },
-  { id: "store1", name: "Kibo Sushi 1호점", location: "Downtown" },
-  { id: "store2", name: "Kibo Sushi 2호점", location: "Uptown" },
+  { id: "all", name: "전체 지점", location: "All Locations", apiStoreId: null },
+  { id: "store1", name: "Kibo Sushi 1호점", location: "Downtown", apiStoreId: 1 },
+  { id: "store2", name: "Kibo Sushi 2호점", location: "Uptown", apiStoreId: 2 },
 ];
 
 interface GlobalState {
@@ -58,4 +59,18 @@ export const useStore = create<GlobalStore>()(
 
 export const getStoreById = (id: StoreId): Store | undefined => {
   return STORES.find((store) => store.id === id);
+};
+
+export const mapStoreIdToApiStoreId = (id: StoreId): number | null => {
+  return getStoreById(id)?.apiStoreId ?? null;
+};
+
+export const mapApiStoreIdToStoreId = (apiStoreId: number): StoreId => {
+  if (apiStoreId === 1) {
+    return "store1";
+  }
+  if (apiStoreId === 2) {
+    return "store2";
+  }
+  return "all";
 };

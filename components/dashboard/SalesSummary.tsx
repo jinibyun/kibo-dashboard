@@ -26,7 +26,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { useWorkflow } from "@/contexts/workflow-context";
+import { useSalesSummaryData } from "@/hooks/useSalesSummaryData";
 import { cn } from "@/lib/utils";
+import { mapStoreIdToApiStoreId } from "@/store/useStore";
 
 ChartJS.register(
   CategoryScale,
@@ -39,43 +41,6 @@ ChartJS.register(
   Filler
 );
 
-// Mock data for demonstration
-const mockSalesData = {
-  daily: {
-    instore: 1250000,
-    card: 980000,
-    cash: 270000,
-    uberEats: 450000,
-    doorDash: 380000,
-    cashAndCarry: 120000,
-    total: 2200000,
-    previousTotal: 2050000,
-  },
-  weekly: {
-    instore: 8750000,
-    card: 6860000,
-    cash: 1890000,
-    uberEats: 3150000,
-    doorDash: 2660000,
-    cashAndCarry: 840000,
-    total: 15400000,
-    previousTotal: 14350000,
-  },
-  monthly: {
-    instore: 37500000,
-    card: 29400000,
-    cash: 8100000,
-    uberEats: 13500000,
-    doorDash: 11400000,
-    cashAndCarry: 3600000,
-    total: 66000000,
-    previousTotal: 61500000,
-  },
-};
-
-const chartLabels = ["월", "화", "수", "목", "금", "토", "일"];
-const chartData = [1800000, 2100000, 1950000, 2300000, 2500000, 3200000, 2800000];
-
 interface SalesCardProps {
   title: string;
   value: number;
@@ -87,7 +52,10 @@ interface SalesCardProps {
 function SalesCard({ title, value, previousValue, icon, isGross }: SalesCardProps) {
   const displayValue = isGross ? value : value * 0.85;
   const displayPrevious = isGross ? previousValue : previousValue * 0.85;
-  const change = ((displayValue - displayPrevious) / displayPrevious) * 100;
+  const change =
+    displayPrevious === 0
+      ? 0
+      : ((displayValue - displayPrevious) / displayPrevious) * 100;
   const isPositive = change >= 0;
 
   const formatCurrency = (amount: number) => {
@@ -131,8 +99,60 @@ function SalesCard({ title, value, previousValue, icon, isGross }: SalesCardProp
 }
 
 export function SalesSummary() {
-  const { salesDisplayMode, toggleSalesDisplayMode } = useWorkflow();
+  const {
+    salesDisplayMode,
+    toggleSalesDisplayMode,
+    selectedStore,
+    dateRange,
+    refreshKey,
+  } = useWorkflow();
   const isGross = salesDisplayMode === "gross";
+
+  const {
+    rows,
+    aggregates,
+    trend,
+    isLoading,
+    error,
+  } = useSalesSummaryData({
+    apiStoreId: mapStoreIdToApiStoreId(selectedStore),
+    start: dateRange.start,
+    end: dateRange.end,
+    refreshKey,
+  });
+
+  const periodTotals = useMemo(() => {
+    const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+
+    const totalForSlice = (slice: typeof sorted) =>
+      slice.reduce(
+        (sum, row) =>
+          sum +
+          row.instorePayment +
+          row.cardPayment +
+          row.cashPayment +
+          row.uberEats +
+          row.doorDash +
+          row.cashAndCarry,
+        0
+      );
+
+    const dailyCurrent = totalForSlice(sorted.slice(-1));
+    const dailyPrevious = totalForSlice(sorted.slice(-2, -1));
+    const weeklyCurrent = totalForSlice(sorted.slice(-7));
+    const weeklyPrevious = totalForSlice(sorted.slice(-14, -7));
+    const monthlyCurrent = aggregates.current.total;
+    const monthlyPrevious = aggregates.previous.total;
+
+    return {
+      dailyCurrent,
+      dailyPrevious,
+      weeklyCurrent,
+      weeklyPrevious,
+      monthlyCurrent,
+      monthlyPrevious,
+    };
+  }, [rows, aggregates]);
 
   const chartOptions = useMemo(
     () => ({
@@ -171,11 +191,11 @@ export function SalesSummary() {
   );
 
   const lineChartData = {
-    labels: chartLabels,
+    labels: trend.length > 0 ? trend.map((point) => point.label) : ["-"],
     datasets: [
       {
         label: "매출",
-        data: chartData,
+        data: trend.length > 0 ? trend.map((point) => point.value) : [0],
         borderColor: "oklch(0.55 0.18 145)",
         backgroundColor: "oklch(0.55 0.18 145 / 0.1)",
         fill: true,
@@ -192,32 +212,32 @@ export function SalesSummary() {
   const salesBreakdown = [
     {
       title: "매장 방문",
-      value: mockSalesData.daily.instore,
+      value: aggregates.current.instore,
       icon: <Store className="h-4 w-4 text-primary" />,
     },
     {
       title: "카드 결제",
-      value: mockSalesData.daily.card,
+      value: aggregates.current.card,
       icon: <CreditCard className="h-4 w-4 text-blue-500" />,
     },
     {
       title: "현금 결제",
-      value: mockSalesData.daily.cash,
+      value: aggregates.current.cash,
       icon: <Banknote className="h-4 w-4 text-green-600" />,
     },
     {
       title: "Uber Eats",
-      value: mockSalesData.daily.uberEats,
+      value: aggregates.current.uberEats,
       icon: <Truck className="h-4 w-4 text-orange-500" />,
     },
     {
       title: "Door Dash",
-      value: mockSalesData.daily.doorDash,
+      value: aggregates.current.doorDash,
       icon: <Truck className="h-4 w-4 text-red-500" />,
     },
     {
       title: "Cash & Carry",
-      value: mockSalesData.daily.cashAndCarry,
+      value: aggregates.current.cashAndCarry,
       icon: <ShoppingBag className="h-4 w-4 text-purple-500" />,
     },
   ];
@@ -248,26 +268,32 @@ export function SalesSummary() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <SalesCard
           title="일 매출"
-          value={mockSalesData.daily.total}
-          previousValue={mockSalesData.daily.previousTotal}
+          value={periodTotals.dailyCurrent}
+          previousValue={periodTotals.dailyPrevious || periodTotals.dailyCurrent}
           icon={<TrendingUp className="h-4 w-4 text-primary" />}
           isGross={isGross}
         />
         <SalesCard
           title="주간 매출"
-          value={mockSalesData.weekly.total}
-          previousValue={mockSalesData.weekly.previousTotal}
+          value={periodTotals.weeklyCurrent}
+          previousValue={periodTotals.weeklyPrevious || periodTotals.weeklyCurrent}
           icon={<TrendingUp className="h-4 w-4 text-primary" />}
           isGross={isGross}
         />
         <SalesCard
           title="월간 매출"
-          value={mockSalesData.monthly.total}
-          previousValue={mockSalesData.monthly.previousTotal}
+          value={periodTotals.monthlyCurrent}
+          previousValue={periodTotals.monthlyPrevious || periodTotals.monthlyCurrent}
           icon={<TrendingUp className="h-4 w-4 text-primary" />}
           isGross={isGross}
         />
       </div>
+
+      {isLoading && (
+        <p className="text-sm text-muted-foreground">매출 데이터를 불러오는 중입니다...</p>
+      )}
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {/* Chart and Breakdown */}
       <div className="grid gap-6 lg:grid-cols-2">
@@ -291,7 +317,9 @@ export function SalesSummary() {
               {salesBreakdown.map((item) => {
                 const displayValue = isGross ? item.value : item.value * 0.85;
                 const percentage =
-                  (item.value / mockSalesData.daily.total) * 100;
+                  aggregates.current.total === 0
+                    ? 0
+                    : (item.value / aggregates.current.total) * 100;
 
                 return (
                   <div key={item.title} className="flex items-center gap-4">

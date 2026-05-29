@@ -37,9 +37,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { createSales } from "@/lib/api/sales";
 import { useWorkflow } from "@/contexts/workflow-context";
-import { STORES } from "@/store/useStore";
+import { STORES, mapStoreIdToApiStoreId, type StoreId } from "@/store/useStore";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
 
 const formSchema = z.object({
   date: z.date({
@@ -81,7 +83,8 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 export function DailySalesForm() {
-  const { isDataEntryOpen, closeDataEntry } = useWorkflow();
+  const { isDataEntryOpen, closeDataEntry, selectedStore, triggerRefresh } = useWorkflow();
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -99,10 +102,42 @@ export function DailySalesForm() {
   });
 
   const onSubmit = (data: FormData) => {
-    console.log("Form submitted:", data);
-    // TODO: API call to save data
-    closeDataEntry();
-    form.reset();
+    const submit = async () => {
+      setSubmitError(null);
+      const apiStoreId = mapStoreIdToApiStoreId(data.storeId as StoreId);
+      if (!apiStoreId) {
+        form.setError("storeId", {
+          type: "manual",
+          message: "유효한 지점을 선택해주세요.",
+        });
+        return;
+      }
+
+      try {
+        await createSales({
+          store_id: apiStoreId,
+          date: format(data.date, "yyyy-MM-dd"),
+          instore_payment: 0,
+          card_payment: data.cardSales,
+          card_tip: data.tips,
+          cash_payment: data.cashSales,
+          uber_eats: data.uberEatsSales,
+          door_dash: data.doorDashSales,
+          cash_and_carry: data.cashAndCarrySales,
+          actual_closing_cash: data.actualClosingCash,
+        });
+
+        triggerRefresh();
+        closeDataEntry();
+        form.reset();
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error ? err.message : "매출 저장에 실패했습니다."
+        );
+      }
+    };
+
+    void submit();
   };
 
   const watchedValues = form.watch();
@@ -183,7 +218,7 @@ export function DailySalesForm() {
                     <FormLabel>지점</FormLabel>
                     <Select
                       onValueChange={field.onChange}
-                      defaultValue={field.value}
+                        defaultValue={field.value || (selectedStore === "all" ? "" : selectedStore)}
                     >
                       <FormControl>
                         <SelectTrigger>
@@ -389,6 +424,7 @@ export function DailySalesForm() {
                 저장
               </Button>
             </div>
+            {submitError && <p className="text-sm text-red-600">{submitError}</p>}
           </form>
         </Form>
       </SheetContent>
