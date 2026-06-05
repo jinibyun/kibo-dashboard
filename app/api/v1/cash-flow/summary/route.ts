@@ -1,40 +1,71 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mockSales } from "@/app/api/v1/_mock-db";
+import { db } from "@/lib/db";
+import { sales } from "@/lib/db/schema";
+import { desc, eq } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
-  const storeId = request.nextUrl.searchParams.get("store_id");
-  const storeIdNum = storeId ? Number(storeId) : null;
+  try {
+    const storeId = request.nextUrl.searchParams.get("store_id");
+    const storeIdNum = storeId ? Number(storeId) : null;
 
-  const filtered = mockSales
-    .filter((row) => (storeIdNum ? row.store_id === storeIdNum : true))
-    .slice(0, 14);
+    if (storeId && Number.isNaN(storeIdNum)) {
+      return NextResponse.json(
+        {
+          error: true,
+          message: "store_id must be a number",
+          code: "INVALID_PARAM",
+        },
+        { status: 400 }
+      );
+    }
 
-  const expectedCash = filtered.reduce((sum, row) => sum + row.cash_payment, 0);
-  const actualCash = filtered.reduce((sum, row) => sum + row.actual_closing_cash, 0);
-  const difference = actualCash - expectedCash;
+    const rows = await db
+      .select({
+        date: sales.date,
+        expected: sales.cashPayment,
+        actual: sales.actualClosingCash,
+      })
+      .from(sales)
+      .where(storeIdNum ? eq(sales.storeId, storeIdNum) : undefined)
+      .orderBy(desc(sales.date))
+      .limit(28);
 
-  const previous = mockSales
-    .filter((row) => (storeIdNum ? row.store_id === storeIdNum : true))
-    .slice(14, 28);
+    const filtered = rows.slice(0, 14);
+    const previous = rows.slice(14, 28);
 
-  const prevExpected = previous.reduce((sum, row) => sum + row.cash_payment, 0);
-  const prevActual = previous.reduce((sum, row) => sum + row.actual_closing_cash, 0);
-  const previousPeriodDifference = prevActual - prevExpected;
+    const expectedCash = filtered.reduce((sum, row) => sum + row.expected, 0);
+    const actualCash = filtered.reduce((sum, row) => sum + row.actual, 0);
+    const difference = actualCash - expectedCash;
 
-  const differenceRate = expectedCash === 0 ? 0 : (difference / expectedCash) * 100;
+    const prevExpected = previous.reduce((sum, row) => sum + row.expected, 0);
+    const prevActual = previous.reduce((sum, row) => sum + row.actual, 0);
+    const previousPeriodDifference = prevActual - prevExpected;
 
-  return NextResponse.json({
-    expected_cash: expectedCash,
-    actual_cash: actualCash,
-    difference,
-    difference_rate: Number(differenceRate.toFixed(1)),
-    previous_period_difference: previousPeriodDifference,
-    daily_breakdown: filtered
-      .map((row) => ({
-        date: row.date,
-        expected: row.cash_payment,
-        actual: row.actual_closing_cash,
-      }))
-      .reverse(),
-  });
+    const differenceRate = expectedCash === 0 ? 0 : (difference / expectedCash) * 100;
+
+    return NextResponse.json({
+      expected_cash: expectedCash,
+      actual_cash: actualCash,
+      difference,
+      difference_rate: Number(differenceRate.toFixed(1)),
+      previous_period_difference: previousPeriodDifference,
+      daily_breakdown: filtered
+        .map((row) => ({
+          date: row.date,
+          expected: row.expected,
+          actual: row.actual,
+        }))
+        .reverse(),
+    });
+  } catch (error) {
+    console.error("GET /api/v1/cash-flow/summary failed", error);
+    return NextResponse.json(
+      {
+        error: true,
+        message: "Failed to load cash flow summary",
+        code: "INTERNAL_ERROR",
+      },
+      { status: 500 }
+    );
+  }
 }
