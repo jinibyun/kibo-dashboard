@@ -1,105 +1,103 @@
 # 02_api_routes.md
-# Kibo Dashboard — API Routes (100% Based on Provided Requirements)
+# Kibo Dashboard — API Routes (Reverse-Synced from Current Source)
 
-본 문서는 **제공된 요구사항만을 기반으로** Kibo Dashboard 시스템의 API 스펙을 상세히 정의한 것이다.  
-API 구조는 완전 RESTful 방식이며, 모든 엔드포인트는 `/api/v1` prefix를 사용한다.
-
----
-
-# 1. 인증 / 관리자 초대 API (Admins)
-
-## 1.1 POST /auth/invite
-신규 관리자를 초대하기 위한 초대 이메일 발송
-
-### Request Body
-```json
-{
-  "email": "newadmin@example.com",
-  "name": "John Doe"
-}
-```
-
-### Response
-```json
-{
-  "status": "sent",
-  "invite_url": "https://kibo.app/set-password?token=..."
-}
-```
+본 문서는 현재 실제 코드(app/api/v1/*/route.ts)를 기준으로 동기화된 API 스펙이다.
+모든 엔드포인트 prefix는 /api/v1 이다.
 
 ---
 
-## 1.2 POST /auth/set-password
-초대받은 관리자가 최초 비밀번호 설정
+# 1. Implemented Endpoint 목록
 
-### Request Body
-```json
-{
-  "token": "invite-token",
-  "password": "SecurePassword123!"
-}
-```
+현재 코드에 실제로 존재하는 라우트는 아래 6개다.
 
-### Response
-```json
-{
-  "status": "completed",
-  "admin_id": 3
-}
-```
+1) GET /stores
+2) GET /sales
+3) POST /sales
+4) GET /cash-flow/summary
+5) GET /holidays/upcoming
+6) GET /holidays/:event_master_id/history
+7) POST /ai/analyze
+
+인증/초대 관련(auth/*), sales PATCH, audit-log 조회, bulk-upload는 현재 코드에 구현되어 있지 않다.
 
 ---
 
-## 1.3 POST /auth/login
-관리자 로그인
-
-### Request Body
-```json
-{
-  "email": "admin@example.com",
-  "password": "secret"
-}
-```
-
-### Response
-```json
-{
-  "access_token": "jwt-token",
-  "admin": {
-    "id": 1,
-    "name": "Admin",
-    "email": "admin@example.com"
-  }
-}
-```
-
----
-
-# 2. Stores API (지점 관리)
+# 2. Stores API
 
 ## 2.1 GET /stores
-모든 지점 조회
+설명: stores 테이블 전체 조회 (id 오름차순)
 
-### Response
+### Request
+- Query: 없음
+- Body: 없음
+
+### Success Response (200)
 ```json
 [
   {
     "id": 1,
     "name": "Kibo Sushi - Finch"
-  },
-  {
-    "id": 2,
-    "name": "Kibo Sushi - North York"
   }
 ]
 ```
 
+### Error Response
+- 500 INTERNAL_ERROR
+```json
+{
+  "error": true,
+  "message": "Failed to load stores",
+  "code": "INTERNAL_ERROR"
+}
+```
+
 ---
 
-# 3. Sales API (매출 입력, 조회, 수정 + 감사 로그)
+# 3. Sales API
 
-## 3.1 POST /sales
-매출 데이터 입력
+## 3.1 GET /sales
+설명: sales 테이블 조회
+
+### Query
+- store_id (optional, number)
+- start (optional, YYYY-MM-DD)
+- end (optional, YYYY-MM-DD)
+
+### Success Response (200)
+```json
+[
+  {
+    "id": 100,
+    "store_id": 1,
+    "admin_id": 1,
+    "date": "2026-06-11",
+    "instore_payment": 1200,
+    "card_payment": 4300,
+    "card_tip": 300,
+    "cash_payment": 700,
+    "uber_eats": 400,
+    "door_dash": 350,
+    "cash_and_carry": 200,
+    "actual_closing_cash": 680,
+    "created_at": "2026-06-11T00:00:00.000Z",
+    "updated_at": "2026-06-11T00:00:00.000Z"
+  }
+]
+```
+
+### Error Response
+- 400 INVALID_PARAM (store_id 숫자 아님)
+```json
+{
+  "error": true,
+  "message": "store_id must be a number",
+  "code": "INVALID_PARAM"
+}
+```
+- 500 INTERNAL_ERROR
+
+## 3.2 POST /sales
+설명: sales 레코드 생성
 
 ### Request Body
 ```json
@@ -117,7 +115,7 @@ API 구조는 완전 RESTful 방식이며, 모든 엔드포인트는 `/api/v1` p
 }
 ```
 
-### Response
+### Success Response (201)
 ```json
 {
   "id": 5001,
@@ -125,87 +123,46 @@ API 구조는 완전 RESTful 방식이며, 모든 엔드포인트는 `/api/v1` p
 }
 ```
 
----
+### Validation / Business Rules
+- store_id, date 필수
+- store_id가 stores 테이블에 존재해야 함
+- admins 테이블이 비어 있으면 System Admin을 자동 생성 후 admin_id로 사용
 
-## 3.2 GET /sales?store_id=1&start=2024-01-01&end=2024-01-31
-특정 기간 매출 조회
-
-### Response
-```json
-[
-  {
-    "id": 100,
-    "date": "2024-01-01",
-    "instore_payment": 1200,
-    "card_payment": 4300,
-    "cash_payment": 700,
-    "actual_closing_cash": 1400
-  }
-]
-```
+### Error Response
+- 400 INVALID_PARAM (필수값 누락)
+- 400 INVALID_PARAM (store_id 존재하지 않음)
+- 500 INTERNAL_ERROR
 
 ---
 
-## 3.3 PATCH /sales/:id
-매출 수정 → Audit Log 자동 기록
-
-### Request Body
-```json
-{
-  "cash_payment": 850,
-  "reason": "Cash counted incorrectly"
-}
-```
-
-### Response
-```json
-{
-  "status": "updated",
-  "audit_log_id": 3005
-}
-```
-
----
-
-## 3.4 GET /sales/:id/audit-logs
-해당 매출의 변경 이력 조회
-
-### Response
-```json
-[
-  {
-    "id": 1,
-    "old_values": { "cash_payment": 900 },
-    "new_values": { "cash_payment": 850 },
-    "reason": "Cash counted incorrectly",
-    "changed_at": "2024-05-21T15:30:00Z",
-    "admin": "John Doe"
-  }
-]
-```
-
----
-
-# 4. Holiday API (이벤트/홀리데이 매핑)
+# 4. Holiday API
 
 ## 4.1 GET /holidays/upcoming
-다가오는 이벤트 1개 조회
+설명: 오늘 이후 가장 빠른 이벤트 1건
 
-### Response Example
+### Success Response (200)
 ```json
 {
   "event_master_id": 2,
   "event_name": "Victoria Day",
-  "event_date": "2025-05-19"
+  "event_date": "2027-05-24"
 }
 ```
 
----
+### Error Response
+- 404 NOT_FOUND (다가오는 이벤트 없음)
+- 500 INTERNAL_ERROR
 
 ## 4.2 GET /holidays/:event_master_id/history?years=2
-과거 동일 홀리데이 매출 비교 (핵심 기능)
+설명: 특정 event master의 최근 years개 이벤트 날짜를 기준으로, 해당 날짜의 sales 합계(in-store/card) 반환
 
-### Response
+### Path Params
+- event_master_id: number
+
+### Query
+- years: number (optional, default 2)
+
+### Success Response (200)
 ```json
 {
   "event": "Victoria Day",
@@ -213,61 +170,67 @@ API 구조는 완전 RESTful 방식이며, 모든 엔드포인트는 `/api/v1` p
     {
       "year": 2023,
       "date": "2023-05-22",
-      "sales": { "instore_payment": 1400, "card_payment": 6200 }
+      "sales": {
+        "instore_payment": 1400,
+        "card_payment": 6200
+      }
     },
     {
       "year": 2024,
       "date": "2024-05-20",
-      "sales": { "instore_payment": 1500, "card_payment": 6410 }
+      "sales": {
+        "instore_payment": 1500,
+        "card_payment": 6410
+      }
     }
   ]
 }
 ```
 
+### Error Response
+- 400 INVALID_PARAM (event_master_id 숫자 아님)
+- 400 INVALID_PARAM (years 유효하지 않음)
+- 404 NOT_FOUND (event master 없음 또는 history 없음)
+- 500 INTERNAL_ERROR
+
 ---
 
-# 5. Cash Flow API (직전 14일 현금 분석)
+# 5. Cash Flow API
 
 ## 5.1 GET /cash-flow/summary?store_id=1
-직전 14일 캐시 유입 분석
+설명: 최신 28건 기준으로 최근 14건 vs 이전 14건 현금 요약
 
-### Response
+### Query
+- store_id (optional, number)
+
+### Success Response (200)
 ```json
 {
   "expected_cash": 4200,
   "actual_cash": 3980,
   "difference": -220,
-  "difference_rate": -5.2
+  "difference_rate": -5.2,
+  "previous_period_difference": -120,
+  "daily_breakdown": [
+    {
+      "date": "2026-06-01",
+      "expected": 300,
+      "actual": 280
+    }
+  ]
 }
 ```
 
----
-
-# 6. Bulk Upload API (초기 마이그레이션)
-
-## 6.1 POST /sales/bulk-upload
-엑셀/CSV 기반 초기 데이터 업로드
-
-### Request
-Multipart Form
-```
-file: sales.xlsx
-```
-
-### Response
-```json
-{
-  "uploaded": 3500,
-  "status": "completed"
-}
-```
+### Error Response
+- 400 INVALID_PARAM (store_id 숫자 아님)
+- 500 INTERNAL_ERROR
 
 ---
 
-# 7. AI Analysis API
+# 6. AI Analysis API
 
-## 7.1 POST /ai/analyze
-특정 기간의 매출을 AI로 분석
+## 6.1 POST /ai/analyze
+설명: 기간 매출 합계/직전 동일기간 대비 증감/배달앱 비중을 계산해 insight 문자열 생성
 
 ### Request Body
 ```json
@@ -278,16 +241,21 @@ file: sales.xlsx
 }
 ```
 
-### Response Example
+### Success Response (200)
 ```json
 {
-  "insight": "3월 매출은 전월 대비 12% 증가했습니다. Uber Eats 매출 증가와 Victoria Day 전 수요 상승이 주요 원인입니다."
+  "insight": "2024-03-01부터 2024-03-31까지 매출은 12,345이며 직전 동일 기간 대비 3.1% 증가했습니다. 배달앱(Uber Eats + Door Dash) 비중은 22.4%입니다."
 }
 ```
 
+### Error Response
+- 400 INVALID_PARAM (store_id/start/end 누락)
+- 400 INVALID_PARAM (날짜 포맷 오류)
+- 500 INTERNAL_ERROR
+
 ---
 
-# 8. Error Response Format (공통)
+# 7. Error Response Format (공통)
 
 ```json
 {
