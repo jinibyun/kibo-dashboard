@@ -34,16 +34,9 @@ import { useHolidayComparison } from "@/hooks/useHolidayComparison";
 import { useWorkflow } from "@/contexts/workflow-context";
 import type { UiHolidayRow } from "@/lib/types/ui";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
-
-function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("ko-KR", {
-    style: "currency",
-    currency: "KRW",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 export function HolidayComparison() {
   const [sorting, setSorting] = useState<SortingState>([]);

@@ -5,15 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { useWorkflow } from "@/contexts/workflow-context";
 import { useCashFlowSummary } from "@/hooks/useCashFlowSummary";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { mapStoreIdToApiStoreId } from "@/store/useStore";
-
-function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("ko-KR", {
-    style: "currency",
-    currency: "KRW",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
 
 export function CashFlowAnalysis() {
   const { selectedStore, refreshKey } = useWorkflow();

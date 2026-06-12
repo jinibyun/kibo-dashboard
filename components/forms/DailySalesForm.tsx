@@ -41,6 +41,7 @@ import { createSales } from "@/lib/api/sales";
 import { useWorkflow } from "@/contexts/workflow-context";
 import { STORES, mapStoreIdToApiStoreId, type StoreId } from "@/store/useStore";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { useState } from "react";
 
 const formSchema = z.object({
@@ -157,7 +158,7 @@ export function DailySalesForm() {
             일일 매출 입력
           </SheetTitle>
           <SheetDescription>
-            오늘의 매출 데이터를 입력해주세요. 모든 금액은 원(₩) 단위입니다.
+            오늘의 매출 데이터를 입력해주세요. 모든 금액은 CAD 단위입니다.
           </SheetDescription>
         </SheetHeader>
 
@@ -396,11 +397,7 @@ export function DailySalesForm() {
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium">총 매출</span>
                 <span className="text-xl font-bold text-primary">
-                  {new Intl.NumberFormat("ko-KR", {
-                    style: "currency",
-                    currency: "KRW",
-                    maximumFractionDigits: 0,
-                  }).format(totalSales)}
+                  {formatCurrency(totalSales)}
                 </span>
               </div>
             </div>

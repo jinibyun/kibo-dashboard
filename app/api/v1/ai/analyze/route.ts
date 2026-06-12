@@ -83,7 +83,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       insight:
-        `${body.start}부터 ${body.end}까지 매출은 ${currentTotal.toLocaleString("ko-KR")}이며 ` +
+        `${body.start}부터 ${body.end}까지 매출은 ${new Intl.NumberFormat("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(currentTotal)} CAD이며 ` +
         `직전 동일 기간 대비 ${changeRate >= 0 ? "" : ""}${changeRate.toFixed(1)}% ` +
         `${changeRate >= 0 ? "증가" : "감소"}했습니다. ` +
         `배달앱(Uber Eats + Door Dash) 비중은 ${deliveryShare.toFixed(1)}%입니다.`,

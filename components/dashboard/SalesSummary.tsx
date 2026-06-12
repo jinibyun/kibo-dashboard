@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { useWorkflow } from "@/contexts/workflow-context";
 import { useSalesSummaryData } from "@/hooks/useSalesSummaryData";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 import { mapStoreIdToApiStoreId } from "@/store/useStore";
 
 ChartJS.register(
@@ -57,14 +58,6 @@ function SalesCard({ title, value, previousValue, icon, isGross }: SalesCardProp
       ? 0
       : ((displayValue - displayPrevious) / displayPrevious) * 100;
   const isPositive = change >= 0;
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("ko-KR", {
-      style: "currency",
-      currency: "KRW",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  };
 
   return (
     <Card>
@@ -166,11 +159,7 @@ export function SalesSummary() {
           callbacks: {
             label: (context: { raw: unknown }) => {
               const value = context.raw as number;
-              return new Intl.NumberFormat("ko-KR", {
-                style: "currency",
-                currency: "KRW",
-                maximumFractionDigits: 0,
-              }).format(isGross ? value : value * 0.85);
+              return formatCurrency(isGross ? value : value * 0.85);
             },
           },
         },
@@ -336,11 +325,7 @@ export function SalesSummary() {
                       </div>
                     </div>
                     <span className="text-sm font-medium w-24 text-right">
-                      {new Intl.NumberFormat("ko-KR", {
-                        style: "currency",
-                        currency: "KRW",
-                        maximumFractionDigits: 0,
-                      }).format(displayValue)}
+                      {formatCurrency(displayValue)}
                     </span>
                   </div>
                 );
