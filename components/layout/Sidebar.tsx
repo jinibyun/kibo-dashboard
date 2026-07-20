@@ -9,6 +9,7 @@ import {
   Calendar,
   FileText,
   Settings,
+  Database,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const navigation = [
   { name: "현금 흐름", href: "/cashflow", icon: Wallet },
   { name: "홀리데이 분석", href: "/holidays", icon: Calendar },
   { name: "리포트", href: "/reports", icon: FileText },
+  { name: "데이터 로드", href: "/data-load", icon: Database },
   { name: "설정", href: "/settings", icon: Settings },
 ];
 

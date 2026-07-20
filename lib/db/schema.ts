@@ -49,6 +49,48 @@ export const events = pgTable("events", {
   date: date("date").notNull(),
 });
 
+export const salesRecords = pgTable("sales_records", {
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+  orderId: text("order_id").notNull(),
+  orderDate: date("order_date").notNull(),
+  customerName: text("customer_name").notNull(),
+  productName: text("product_name").notNull(),
+  category: text("category").notNull(),
+  quantity: integer("quantity").notNull(),
+  unitPrice: doublePrecision("unit_price").notNull(),
+  totalAmount: doublePrecision("total_amount").notNull(),
+});
+
+export const salesRecordsNew = pgTable("sales_records_new", {
+  id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+  saleDate: date("sale_date").notNull(),
+  dayOfWeek: text("day_of_week").notNull(),
+  grossSale: doublePrecision("gross_sale").notNull(),
+  cardWithoutTips: doublePrecision("card_without_tips").notNull(),
+  paidOut: doublePrecision("paid_out").notNull(),
+  cardWithTips: doublePrecision("card_with_tips").notNull(),
+  cashSaleInclGross: doublePrecision("cash_sale_incl_gross").notNull(),
+  ubereats: doublePrecision("ubereats").notNull(),
+  doordash: doublePrecision("doordash").notNull(),
+  cashAndCarry: doublePrecision("cash_and_carry").notNull(),
+  totalSale: doublePrecision("total_sale").notNull(),
+  cashExpenses: doublePrecision("cash_expenses").notNull(),
+  cashLeft: doublePrecision("cash_left").notNull(),
+  actualCash: doublePrecision("actual_cash").notNull(),
+  totalCash: doublePrecision("total_cash").notNull(),
+  balance: doublePrecision("balance").notNull(),
+  ubereatsCommissionRate: doublePrecision("ubereats_commission_rate").notNull(),
+  ubereatsCommission: doublePrecision("ubereats_commission").notNull(),
+  doordashCommissionRate: doublePrecision("doordash_commission_rate").notNull(),
+  doordashCommission: doublePrecision("doordash_commission").notNull(),
+  totalCommissions: doublePrecision("total_commissions").notNull(),
+  totalSaleAfterCommission: doublePrecision("total_sale_after_commission").notNull(),
+  weeklyTotalSales: doublePrecision("weekly_total_sales").notNull(),
+  weeklyCashTotal: doublePrecision("weekly_cash_total").notNull(),
+  weeklySalesAfterCommission: doublePrecision("weekly_sales_after_commission").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const auditLogs = pgTable("audit_logs", {
   id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
   salesId: integer("sales_id").notNull(),
