@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { useHolidayComparison } from "@/hooks/useHolidayComparison";
 import { useWorkflow } from "@/contexts/workflow-context";
+import { mapStoreIdToApiStoreId } from "@/store/useStore";
 import type { UiHolidayRow } from "@/lib/types/ui";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils";
@@ -40,8 +41,9 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 
 export function HolidayComparison() {
   const [sorting, setSorting] = useState<SortingState>([]);
-  const { refreshKey } = useWorkflow();
-  const { rows, upcoming, isLoading, error } = useHolidayComparison(refreshKey);
+  const { refreshKey, selectedStore } = useWorkflow();
+  const apiStoreId = mapStoreIdToApiStoreId(selectedStore);
+  const { rows, upcoming, isLoading, error } = useHolidayComparison(refreshKey, apiStoreId);
 
   const columns = useMemo<ColumnDef<UiHolidayRow>[]>(
     () => [

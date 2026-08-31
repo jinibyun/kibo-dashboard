@@ -20,6 +20,23 @@ export async function apiGet<T>(url: string): Promise<T> {
   return parseJson<T>(response);
 }
 
+export async function apiPut<TResponse, TBody>(
+  url: string,
+  body: TBody
+): Promise<TResponse> {
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return parseJson<TResponse>(response);
+}
+
+export async function apiDelete<TResponse>(url: string): Promise<TResponse> {
+  const response = await fetch(url, { method: "DELETE" });
+  return parseJson<TResponse>(response);
+}
+
 export async function apiPost<TResponse, TBody>(
   url: string,
   body: TBody

@@ -63,6 +63,7 @@ export const salesRecords = pgTable("sales_records", {
 
 export const salesRecordsNew = pgTable("sales_records_new", {
   id: integer("id").primaryKey().generatedByDefaultAsIdentity(),
+  storeId: integer("store_id").notNull().default(1),
   saleDate: date("sale_date").notNull(),
   dayOfWeek: text("day_of_week").notNull(),
   grossSale: doublePrecision("gross_sale").notNull(),

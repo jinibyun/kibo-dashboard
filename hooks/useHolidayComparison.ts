@@ -13,7 +13,7 @@ function daysUntil(targetDate: string) {
   return Math.max(0, Math.ceil(ms / (1000 * 60 * 60 * 24)));
 }
 
-export function useHolidayComparison(refreshKey: number) {
+export function useHolidayComparison(refreshKey: number, storeId?: number | null) {
   const [rows, setRows] = useState<UiHolidayRow[]>([]);
   const [upcoming, setUpcoming] = useState<{
     name: string;
@@ -33,7 +33,11 @@ export function useHolidayComparison(refreshKey: number) {
         setError(null);
 
         const nextHoliday = await fetchUpcomingHoliday();
-        const history = await fetchHolidayHistory(nextHoliday.event_master_id, 2);
+        const history = await fetchHolidayHistory(
+          nextHoliday.event_master_id,
+          2,
+          storeId ?? undefined
+        );
 
         const mappedRows = mapHolidayHistoryToRows(nextHoliday.event_name, history);
 
@@ -62,7 +66,7 @@ export function useHolidayComparison(refreshKey: number) {
     return () => {
       cancelled = true;
     };
-  }, [refreshKey]);
+  }, [refreshKey, storeId]);
 
   const chartRows = useMemo(() => rows, [rows]);
 

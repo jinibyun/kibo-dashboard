@@ -37,7 +37,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { createSales } from "@/lib/api/sales";
+import { createSalesRecordNew } from "@/lib/api/sales";
 import { useWorkflow } from "@/contexts/workflow-context";
 import { STORES, mapStoreIdToApiStoreId, type StoreId } from "@/store/useStore";
 import { cn } from "@/lib/utils";
@@ -115,17 +115,16 @@ export function DailySalesForm() {
       }
 
       try {
-        await createSales({
+        await createSalesRecordNew({
           store_id: apiStoreId,
-          date: format(data.date, "yyyy-MM-dd"),
-          instore_payment: 0,
-          card_payment: data.cardSales,
+          sale_date: format(data.date, "yyyy-MM-dd"),
+          card_with_tips: data.cardSales,
           card_tip: data.tips,
-          cash_payment: data.cashSales,
-          uber_eats: data.uberEatsSales,
-          door_dash: data.doorDashSales,
+          cash_sale_incl_gross: data.cashSales,
+          ubereats: data.uberEatsSales,
+          doordash: data.doorDashSales,
           cash_and_carry: data.cashAndCarrySales,
-          actual_closing_cash: data.actualClosingCash,
+          actual_cash: data.actualClosingCash,
         });
 
         triggerRefresh();

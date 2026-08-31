@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { ApiErrorResponse } from "@/lib/types/api";
 import { db } from "@/lib/db";
-import { eventMaster, events, sales } from "@/lib/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { eventMaster, events, salesRecordsNew } from "@/lib/db/schema";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 function errorResponse(message: string, code: string, status = 400) {
   const payload: ApiErrorResponse = {
@@ -22,6 +22,8 @@ export async function GET(
     const eventId = Number(params.event_master_id);
     const yearsRaw = request.nextUrl.searchParams.get("years");
     const years = yearsRaw ? Number(yearsRaw) : 2;
+    const storeIdRaw = request.nextUrl.searchParams.get("store_id");
+    const storeId = storeIdRaw ? Number(storeIdRaw) : null;
 
     if (Number.isNaN(eventId)) {
       return errorResponse("event_master_id must be a number", "INVALID_PARAM");
@@ -58,18 +60,21 @@ export async function GET(
     for (const eventRow of eventRows) {
       const summed = await db
         .select({
-          instore: sql<number>`COALESCE(SUM(${sales.instorePayment}), 0)`,
-          card: sql<number>`COALESCE(SUM(${sales.cardPayment}), 0)`,
+          total: sql<number>`COALESCE(SUM(${salesRecordsNew.totalSale}), 0)`,
         })
-        .from(sales)
-        .where(eq(sales.date, eventRow.date));
+        .from(salesRecordsNew)
+        .where(
+          and(
+            eq(salesRecordsNew.saleDate, eventRow.date),
+            storeId ? eq(salesRecordsNew.storeId, storeId) : undefined
+          )
+        );
 
       history.push({
         year: Number(eventRow.date.slice(0, 4)),
         date: eventRow.date,
         sales: {
-          instore_payment: Number(summed[0]?.instore ?? 0),
-          card_payment: Number(summed[0]?.card ?? 0),
+          total_sale: Number(summed[0]?.total ?? 0),
         },
       });
     }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { fetchSales } from "@/lib/api/sales";
-import { mapApiSalesRecordToUi } from "@/lib/types/mappers";
+import { fetchSalesRecordsNew } from "@/lib/api/sales";
+import { mapApiSalesRecordNewToUi } from "@/lib/types/mappers";
 import type { SalesAggregate, SalesTrendPoint } from "@/lib/types/domain";
 import type { UiSalesRow } from "@/lib/types/ui";
 
@@ -80,14 +80,22 @@ export function useSalesSummaryData({
         setIsLoading(true);
         setError(null);
 
-        const list = await fetchSales({
+        const list = await fetchSalesRecordsNew({
           storeId: apiStoreId ?? undefined,
           start: toYmd(start),
           end: toYmd(end),
         });
 
         if (!cancelled) {
-          setRows(list.map(mapApiSalesRecordToUi));
+          const mapped = list.map(mapApiSalesRecordNewToUi).filter(
+            (row) =>
+              row.cardPayment > 0 ||
+              row.cashPayment > 0 ||
+              row.uberEats > 0 ||
+              row.doorDash > 0 ||
+              row.cashAndCarry > 0
+          );
+          setRows(mapped);
         }
       } catch (err) {
         if (!cancelled) {

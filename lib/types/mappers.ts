@@ -1,6 +1,7 @@
 import type {
   ApiHolidayHistoryResponse,
   ApiSalesRecord,
+  ApiSalesRecordNew,
 } from "@/lib/types/api";
 import type { UiHolidayRow, UiSalesRow } from "@/lib/types/ui";
 
@@ -20,6 +21,22 @@ export function mapApiSalesRecordToUi(row: ApiSalesRecord): UiSalesRow {
   };
 }
 
+export function mapApiSalesRecordNewToUi(row: ApiSalesRecordNew): UiSalesRow {
+  return {
+    id: row.id,
+    storeId: row.store_id,
+    date: row.sale_date,
+    instorePayment: 0,
+    cardPayment: row.card_with_tips,
+    cardTip: row.card_with_tips - row.card_without_tips,
+    cashPayment: row.cash_sale_incl_gross,
+    uberEats: row.ubereats,
+    doorDash: row.doordash,
+    cashAndCarry: row.cash_and_carry,
+    actualClosingCash: row.actual_cash,
+  };
+}
+
 export function mapHolidayHistoryToRows(
   eventName: string,
   historyResponse: ApiHolidayHistoryResponse
@@ -32,12 +49,9 @@ export function mapHolidayHistoryToRows(
   const y2023 = byYear.get(2023);
   const y2022 = byYear.get(2022);
 
-  const sales2024 =
-    (y2024?.sales.instore_payment ?? 0) + (y2024?.sales.card_payment ?? 0);
-  const sales2023 =
-    (y2023?.sales.instore_payment ?? 0) + (y2023?.sales.card_payment ?? 0);
-  const sales2022 =
-    (y2022?.sales.instore_payment ?? 0) + (y2022?.sales.card_payment ?? 0);
+  const sales2024 = y2024?.sales.total_sale ?? 0;
+  const sales2023 = y2023?.sales.total_sale ?? 0;
+  const sales2022 = y2022?.sales.total_sale ?? 0;
 
   const growth1 = sales2023 === 0 ? 0 : ((sales2024 - sales2023) / sales2023) * 100;
   const growth2 = sales2022 === 0 ? 0 : ((sales2023 - sales2022) / sales2022) * 100;

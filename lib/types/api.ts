@@ -67,8 +67,7 @@ export interface ApiHolidayHistoryItem {
   year: number;
   date: string;
   sales: {
-    instore_payment: number;
-    card_payment: number;
+    total_sale: number;
   };
 }
 
@@ -76,6 +75,53 @@ export interface ApiHolidayHistoryResponse {
   event: string;
   history: ApiHolidayHistoryItem[];
 }
+
+export interface ApiSalesRecordNew {
+  id: number;
+  store_id: number;
+  sale_date: string;
+  day_of_week: string;
+  gross_sale: number;
+  card_without_tips: number;
+  paid_out: number;
+  card_with_tips: number;
+  cash_sale_incl_gross: number;
+  ubereats: number;
+  doordash: number;
+  cash_and_carry: number;
+  total_sale: number;
+  cash_expenses: number;
+  cash_left: number;
+  actual_cash: number;
+  total_cash: number;
+  balance: number;
+  ubereats_commission_rate: number;
+  ubereats_commission: number;
+  doordash_commission_rate: number;
+  doordash_commission: number;
+  total_commissions: number;
+  total_sale_after_commission: number;
+  weekly_total_sales: number;
+  weekly_cash_total: number;
+  weekly_sales_after_commission: number;
+  updated_at: string;
+}
+
+export interface ApiCreateSalesRecordNewRequest {
+  store_id?: number;
+  sale_date: string;
+  card_with_tips: number;
+  card_tip?: number;
+  cash_sale_incl_gross: number;
+  ubereats: number;
+  doordash: number;
+  cash_and_carry: number;
+  actual_cash: number;
+  paid_out?: number;
+  cash_expenses?: number;
+}
+
+export interface ApiUpdateSalesRecordNewRequest extends Partial<ApiCreateSalesRecordNewRequest> {}
 
 export interface ApiAnalyzeRequest {
   store_id: number;

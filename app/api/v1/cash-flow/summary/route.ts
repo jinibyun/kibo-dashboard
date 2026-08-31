@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { sales } from "@/lib/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { salesRecordsNew } from "@/lib/db/schema";
+import { and, desc, eq, gt, or } from "drizzle-orm";
 
 export async function GET(request: NextRequest) {
   try {
@@ -21,13 +21,18 @@ export async function GET(request: NextRequest) {
 
     const rows = await db
       .select({
-        date: sales.date,
-        expected: sales.cashPayment,
-        actual: sales.actualClosingCash,
+        date: salesRecordsNew.saleDate,
+        expected: salesRecordsNew.cashSaleInclGross,
+        actual: salesRecordsNew.actualCash,
       })
-      .from(sales)
-      .where(storeIdNum ? eq(sales.storeId, storeIdNum) : undefined)
-      .orderBy(desc(sales.date))
+      .from(salesRecordsNew)
+      .where(
+        and(
+          storeIdNum ? eq(salesRecordsNew.storeId, storeIdNum) : undefined,
+          or(gt(salesRecordsNew.cashSaleInclGross, 0), gt(salesRecordsNew.actualCash, 0))
+        )
+      )
+      .orderBy(desc(salesRecordsNew.saleDate))
       .limit(28);
 
     const filtered = rows.slice(0, 14);
